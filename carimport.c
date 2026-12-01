@@ -1157,6 +1157,34 @@ int chkImportLoadConfig(const char* section, int count, int skipGuestEntries)
  * The pick, as an import
  * ------------------------------------------------------------------------- */
 
+/* The engine finds the player's car by MODEL NUMBER (mission.c and InitPlayer match
+ * wantedCar[0] against residentCarModels[] and take the first slot that was imported),
+ * so a pick whose model number another import already holds in a LOWER slot spawns as
+ * that other car. The usual cause is a stale config line - the bake's playtest.bat
+ * leaves "import = 5:<bank>:1" in carhacks.ini - and the symptom is a Driver 1 pick that
+ * always rides as DemoCars model 1. The player's own pick outranks a config import, so
+ * the lower twin is dropped for this level (the config file is not touched). A live
+ * session is left alone: its lower slots are other players' cars. */
+static void chkImportDropModelTwins(int keepSlot, int model)
+{
+	int s;
+
+	if (jer_net_is_active())
+		return;
+
+	for (s = 0; s < keepSlot && s < CHK_IMPORT_MAX_SLOTS; s++)
+	{
+		if (!gChkSet[s].used || gChkSet[s].model != model)
+			continue;
+
+		printInfo("[carhacks] import: slot %d (%s model %d) dropped - the engine finds the "
+			"player's car by model number and the pick (model %d) is in slot %d\n",
+			s, chkCityName(gChkSet[s].city), gChkSet[s].model, model, keepSlot);
+
+		chkImportReleaseSlot(s);
+	}
+}
+
 int chkImportApplyPick(int level, int count)
 {
 	int slot, model, city;
@@ -1225,6 +1253,7 @@ int chkImportApplyPick(int level, int count)
 			{
 				printInfo("[carhacks] import: the pick (%s model %d) is already in resident slot %d\n",
 					chkCityName(city), model, s);
+				chkImportDropModelTwins(s, model);
 				return 0;
 			}
 		}
@@ -1241,6 +1270,8 @@ int chkImportApplyPick(int level, int count)
 
 	printInfo("[carhacks] import: the pick (%s model %d) -> resident slot %d (level %s)\n",
 		chkCityName(city), model, slot, chkCityName(level));
+
+	chkImportDropModelTwins(slot, model);
 
 	/* Note for the next reader: do NOT write wantedCar[] from here.
 	 *

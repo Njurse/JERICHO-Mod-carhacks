@@ -1427,6 +1427,9 @@ static int chkNetOnRecv(void* ud, void* args)
 			break;
 
 		case CHK_NET_PICK:
+		{
+			int pickChanged;
+
 			if (a->len < 4 || a->peer < 1 || a->peer >= CHK_NET_MAX_PLAYERS)
 				break;
 
@@ -1437,11 +1440,26 @@ static int chkNetOnRecv(void* ud, void* args)
 			if (a->peer == jer_net_local_player())
 				break;
 
-			gChkNetPeerPick[a->peer] = chkCarId(p[2], p[3]);
-			gChkNetPeerPickSet[a->peer] = 1;
+			/* Is this NEWS? Every machine re-announces on a peer's car, and the host
+			 * answers a pick with the table, which every client answers by
+			 * re-announcing -- so an unchanged pick (the periodic heartbeat repeats
+			 * it) kept a chain going between machines forever: 800 "re-announce
+			 * armed" lines in one 9,000-line log. The pick is still folded and the
+			 * host still answers (those heal a missed load); only the re-announce,
+			 * which is what closes the loop, waits for a car that actually changed. */
+			{
+				CHK_CAR_ID nowPick = chkCarId(p[2], p[3]);
 
-			printInfo("[carhacks/net] player %d drives %s model %d\n",
-				a->peer, chkNetCityName((int)p[2]), (int)p[3]);
+				pickChanged = !gChkNetPeerPickSet[a->peer] ||
+					!chkCarIdEqual(gChkNetPeerPick[a->peer], nowPick);
+
+				gChkNetPeerPick[a->peer] = nowPick;
+				gChkNetPeerPickSet[a->peer] = 1;
+			}
+
+			if (pickChanged)
+				printInfo("[carhacks/net] player %d drives %s model %d\n",
+					a->peer, chkNetCityName((int)p[2]), (int)p[3]);
 
 			/* APPLY IT HERE, ON EVERY MACHINE. The host used to get this indirectly
 			 * through chkNetPublishSet, and a client through CHK_NET_CARS - but a
@@ -1450,7 +1468,9 @@ static int chkNetOnRecv(void* ud, void* args)
 			 * car. Folding locally is also correct on a host game client, and when the
 			 * import agreement is off (publish returns early in both cases). */
 			chkNetFoldPeerCars();
-			chkNetRequestReannounce("a peer's car changed");
+
+			if (pickChanged)
+				chkNetRequestReannounce("a peer's car changed");
 
 			/* The host owns the SET, so it re-publishes with the claim in - but the
 			 * identity table is not part of the import agreement: every machine needs
@@ -1464,6 +1484,7 @@ static int chkNetOnRecv(void* ud, void* args)
 					chkNetPublishSet();
 			}
 			break;
+		}
 
 		case CHK_NET_CARS:
 			/* the table is the host's (chkNetBroadcastCars): a client takes it from the
@@ -1478,9 +1499,16 @@ static int chkNetOnRecv(void* ud, void* args)
 				/* Who this table still names. A player the LAST table named and this one
 				 * does not have left the session - see the release pass below. */
 				int seen[CHK_NET_MAX_PLAYERS];
+				CHK_CAR_ID before[CHK_NET_MAX_PLAYERS];
+				int beforeSet[CHK_NET_MAX_PLAYERS];
+				int tableChanged = 0;
 
 				for (i = 0; i < CHK_NET_MAX_PLAYERS; i++)
+				{
 					seen[i] = 0;
+					before[i] = gChkNetPeerPick[i];
+					beforeSet[i] = gChkNetPeerPickSet[i];
+				}
 
 				if (count > CHK_NET_MAX_PLAYERS)
 					count = CHK_NET_MAX_PLAYERS;
@@ -1520,7 +1548,19 @@ static int chkNetOnRecv(void* ud, void* args)
 				 * drawn as the level's own car of the same number. Reported as "player 3
 				 * didn't see player 2's imported car". */
 				chkNetFoldPeerCars();
-				chkNetRequestReannounce("the host's car table arrived");
+
+				/* the host re-sends this table on every pick and every heartbeat;
+				 * re-announcing for one that told us nothing new is the other half of
+				 * the ping-pong (see CHK_NET_PICK) */
+				for (i = 0; i < CHK_NET_MAX_PLAYERS; i++)
+				{
+					if (beforeSet[i] != gChkNetPeerPickSet[i] ||
+						(beforeSet[i] && !chkCarIdEqual(before[i], gChkNetPeerPick[i])))
+						tableChanged = 1;
+				}
+
+				if (tableChanged)
+					chkNetRequestReannounce("the host's car table arrived");
 
 				/* The other half of the same contract: a player who is GONE unloads.
 				 * Give their car's slot back - engine (pins, pool pages, baked index,
