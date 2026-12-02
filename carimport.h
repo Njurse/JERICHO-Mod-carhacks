@@ -139,6 +139,12 @@ int chkImportSlotForCar(int city, int model);
  * do not exist. */
 int chkCityCount(void);
 
+/* The car-select order of the registered cities: Driver 1/2's own rows (PS1), then the
+ * PC banks (PC CARS 1, PC CARS 2, PC TRAFFIC, PC NEWCASTLE, any other "PC ..."), then the
+ * BETA* banks, then every other baked bank. Stable by row inside a group. Returns how many
+ * were written to `out` (at most `max`); callers still apply their own availability filter. */
+int chkCityMenuOrder(int* out, int max);
+
 /* The four cities whose car list is the ENGINE's own (FEmain.c's carNumLookup). They
  * are the only rows where model 0 means the POLICE CAR rather than an empty slot --
  * see the exemption in chkImportCanOffer. */

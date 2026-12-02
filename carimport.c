@@ -730,6 +730,56 @@ int chkCityCount(void)
 	return JerCityCount();
 }
 
+/* Menu group of a city row: 0 the stock rows (PS1), 1 "PC ..." (named ones in the order
+ * the bake emits them), 2 "BETA...", 3 any other baked bank. */
+static int chkCityMenuRank(int city)
+{
+	static const char* const pc[] = { "PC CARS 1", "PC CARS 2", "PC TRAFFIC", "PC NEWCASTLE" };
+	const char* name;
+	int i;
+
+	if (city < CITY_D2_COUNT + CITY_D1_COUNT)
+		return 0;
+
+	name = chkCityName(city);
+
+	for (i = 0; i < 4; i++)
+		if (strcmp(name, pc[i]) == 0)
+			return 100 + i;
+
+	if (strncmp(name, "PC ", 3) == 0)
+		return 110;
+
+	if (strncmp(name, "BETA", 4) == 0)
+		return 200;
+
+	return 300;
+}
+
+int chkCityMenuOrder(int* out, int max)
+{
+	int city, n = 0;
+
+	/* insertion by (rank, row): rows are visited ascending, so ties keep row order */
+	for (city = 0; city < chkCityCount() && city < CITY_COUNT; city++)
+	{
+		int i, r;
+
+		if (!chkCityRegistered(city) || n >= max)
+			continue;
+
+		r = chkCityMenuRank(city);
+
+		for (i = n; i > 0 && chkCityMenuRank(out[i - 1]) > r; i--)
+			out[i] = out[i - 1];
+
+		out[i] = city;
+		n++;
+	}
+
+	return n;
+}
+
 int chkCityRegistered(int city)
 {
 	return JerCityRegistered(city);

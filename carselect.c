@@ -358,15 +358,19 @@ static int chkSelAdjust(void* ud, int dir)
 		 * (chkCityCount), not the row capacity - the bank rows are a range with
 		 * holes in it, and wrapping at the capacity would step through rows that do
 		 * not exist. */
-		int step;
-		int n = chkCityCount();
+		int step, pos = 0;
+		int order[CITY_COUNT];
+		int n = chkCityMenuOrder(order, CITY_COUNT);
 
-		if (n <= 0)
-			n = CHK_CITY_COUNT;
+		/* JERICHO: walk the forced menu order (PS1, PC, BETA, other banks), not row order. */
+		for (step = 0; step < n; step++)
+			if (order[step] == gChkRosterCity)
+				pos = step;
 
 		for (step = 0; step < n; step++)
 		{
-			gChkRosterCity = (gChkRosterCity + dir + n) % n;
+			pos = (pos + dir + n) % n;
+			gChkRosterCity = order[pos];
 
 			if (chkCitySelectable(gChkRosterCity))
 				break;

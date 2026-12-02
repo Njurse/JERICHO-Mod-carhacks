@@ -55,7 +55,8 @@
 static int ChkMpCities(void* userdata, void* args)
 {
 	JER_CARQ_CITIES_ARGS* a = (JER_CARQ_CITIES_ARGS*)args;
-	int city;
+	int city, oi, n;
+	int order[CITY_COUNT];
 
 	(void)userdata;
 
@@ -80,8 +81,12 @@ static int ChkMpCities(void* userdata, void* args)
 
 	/* JERICHO: to the number of cities this install HAS, not the row capacity -
 	 * a configured runtime bank that is not installed leaves a hole. */
-	for (city = 0; city < chkCityCount() && a->count < a->max; city++)
+	n = chkCityMenuOrder(order, CITY_COUNT);
+
+	for (oi = 0; oi < n && a->count < a->max; oi++)
 	{
+		city = order[oi];
+
 		/* Only cities this install can actually serve. A Driver 1 city with no data
 		 * here is not offered at all, rather than offered with cars that cannot be
 		 * built (chkCityAssetsPresent) - and that now covers the runtime banks too,
