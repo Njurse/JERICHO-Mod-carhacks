@@ -142,6 +142,13 @@ void chkImportClearPick(void)
  * The set
  * ------------------------------------------------------------------------- */
 
+/* JERICHO: set while the pick is being applied. Dropping the pick's model twin releases a
+ * slot, which would free every city "no live slot names" - including the PICK's own city,
+ * whose slot is not written yet. The next restart then found its pages and palette rows
+ * gone ("set(s) [N] have no live pin") and rode the level's own car. The release runs
+ * again once the pick's slot is built (chkImportBuildSlot's tail). */
+static int gChkHoldCityRelease;
+
 /* Give ONE resident slot back: everything the engine placed for it, plus the set entry that
  * claimed it, so the slot returns to the canonical assignment as if nothing had been imported
  * into it. Used when the car's last driver goes away (a peer leaving, or the local player
@@ -199,7 +206,8 @@ int chkImportReleaseSlot(int slot)
 
 	/* The slot no longer names its source city; if no other live slot does, the city's
 	 * palette rows, CLUT band and buffer can go back now. */
-	JerReleaseUnusedCarImports();
+	if (!gChkHoldCityRelease)
+		JerReleaseUnusedCarImports();
 
 	return held;
 }
@@ -1181,7 +1189,9 @@ static void chkImportDropModelTwins(int keepSlot, int model)
 			"player's car by model number and the pick (model %d) is in slot %d\n",
 			s, chkCityName(gChkSet[s].city), gChkSet[s].model, model, keepSlot);
 
+		gChkHoldCityRelease = 1;
 		chkImportReleaseSlot(s);
+		gChkHoldCityRelease = 0;
 	}
 }
 
