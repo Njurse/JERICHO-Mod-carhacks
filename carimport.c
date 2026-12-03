@@ -65,12 +65,6 @@ static int gChkPickSpentLevel = -1;
 static CHK_CAR_ID gChkChosen;
 static int gChkChosenSet;
 
-/* JERICHO: the in-game "Reload all cars" (chkImportInGameTick): frames the local
- * player has been in control this level, and whether it already ran. Both are reset
- * by chkImportReset, i.e. once per level entry. */
-static int gChkInGameFrames;
-static int gChkInGameReloaded;
-
 /* ---------------------------------------------------------------------------
  * Lifecycle
  * ------------------------------------------------------------------------- */
@@ -92,8 +86,6 @@ void chkImportReset(void)
 	gChkGuestCity = -1;
 	gChkGuestCityCount = 0;
 	gChkSetVersion++;
-	gChkInGameFrames = 0;
-	gChkInGameReloaded = 0;
 }
 
 /* JERICHO: consume the pick FOR A LEVEL - keeping the pair so that level can be
@@ -1744,46 +1736,6 @@ void chkImportVerifyTick(void)
 
 		chkImportVerifySlot(i);
 	}
-}
-
-/* JERICHO: run "Reload all cars" by itself once the player is in the game. An
- * imported car can come up with the wrong wheels until that reload, every time, so
- * it runs once per level entry: after the local player has been in control of a car
- * for CHK_INGAME_RELOAD_FRAMES frames (single player, host, joiner and late joiner
- * alike - each reaches its own spawn), and only when the level holds an import.
- * Called from the module's FRAME hook. CHK_NO_INGAME_RELOAD=1 turns it off. */
-#define CHK_INGAME_RELOAD_FRAMES	30
-
-void chkImportInGameTick(void)
-{
-	int slot, imports = 0;
-
-	if (gChkInGameReloaded || !gChkEngineKnown)
-		return;
-
-	if (player[0].playerCarId < 0 || player[0].playerCarId >= MAX_CARS ||
-		car_data[player[0].playerCarId].controlType != CONTROL_TYPE_PLAYER)
-	{
-		gChkInGameFrames = 0;		/* not driving (yet): loading, car select, respawn */
-		return;
-	}
-
-	if (++gChkInGameFrames < CHK_INGAME_RELOAD_FRAMES)
-		return;
-
-	gChkInGameReloaded = 1;		/* once per level entry, whatever it finds */
-
-	for (slot = CHK_IMPORT_SPARE_FIRST; slot < CHK_IMPORT_MAX_SLOTS; slot++)
-		if (slot != SPECIAL_CAR_SLOT && gChkSet[slot].used && gChkSet[slot].city >= 0)
-			imports++;
-
-	if (imports == 0 || getenv("CHK_NO_INGAME_RELOAD") != NULL)
-		return;
-
-	printInfo("[carhacks] in-game reload: player in control for %d frame(s), %d imported slot(s) - running Reload all cars once for this level\n",
-		gChkInGameFrames, imports);
-
-	chkImportReloadAll();
 }
 
 int chkImportSlotForCar(int city, int model)
