@@ -21,6 +21,6 @@ static const unsigned short chkD1CityModels[11] = {
     0x71E,  /* 6 LA */
     0xF1E,  /* 7 NEWYORK */
     0x00E,  /* 8 NEWCASTLE */
-    0x71E,  /* 9 IVIEW */
+    0x01E,  /* 9 IVIEW */  /* models 1-4: police, two traffic, player Buick (sources 0,1,2,5) */
     0x01E,  /* 10 TRAIN */
 };

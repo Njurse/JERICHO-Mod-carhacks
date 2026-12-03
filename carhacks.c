@@ -397,6 +397,13 @@ static int ChkOnCarDataSource(void* ud, void* args)
 		printInfo("[carhacks] import: level %d again - re-arming the pick (%s model %d)\n",
 			a->level, chkCityName(chkImportLocalPickCity()), chkImportLocalPickModel());
 
+	/* A -pack / -level boot never opens the car-select menu, so nothing else
+	 * would call chkImportSetLocalPick. The engine has already resolved -car
+	 * against that pack's roster into wantedCar[0]. Do not overwrite a pick
+	 * the menu (or a same-level restart) already made. */
+	if (chkImportLocalPickCity() < 0 && JerBootPackCity() >= 0 && wantedCar[0] >= 0)
+		chkImportSetLocalPick(JerBootPackCity(), wantedCar[0]);
+
 	/* ...and the per-player slot records and deferred releases that described the OLD set
 	 * (net.c). The fold below runs inside this hook, and a record left over from the last
 	 * level would otherwise be "released" against the new one. */
