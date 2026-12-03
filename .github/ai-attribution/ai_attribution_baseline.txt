@@ -1,0 +1,4 @@
+# Commits reachable from these SHAs are exempt from the AI-attribution check: they
+# shipped before the strip rules existed and history is never rewritten.
+# New commits (a push or PR range minus these) are always checked.
+736b4f14f9b4e08f1ec1d84543073d8d96f6b395 # carhacks main
